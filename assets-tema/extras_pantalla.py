@@ -137,7 +137,7 @@ ARCHIVO_EXTRAS = ('/**\n * Magna2-230 (etapa 30): hora, capas, línea de informa
                   ' * (el mismo que compila la prueba de render) y abajo está lo que lo une con Marlin.\n */\n'
                   '#include "../../../inc/MarlinConfigPre.h"\n\n#if HAS_TFT_LVGL_UI\n\n'
                   '#include "draw_ui.h"\n#include <lvgl.h>\n#include <stdio.h>\n#include <string.h>\n'
-                  '#include "../../../inc/MarlinConfig.h"\n#if ENABLED(BABYSTEPPING)\n  #include "../../../feature/babystep.h"\n  #include "../../../module/planner.h"\n  #if HAS_BED_PROBE\n    #include "../../../module/probe.h"\n  #endif\n#endif\n#include "../../../gcode/parser.h"\n#include "../../../libs/buzzer.h"\n#include "../../../module/temperature.h"\n'
+                  '#include "../../../inc/MarlinConfig.h"\n#if ENABLED(BABYSTEPPING)\n  #include "../../../module/motion.h"\n  #include "../../../feature/babystep.h"\n  #include "../../../module/planner.h"\n  #if HAS_BED_PROBE\n    #include "../../../module/probe.h"\n  #endif\n#endif\n#include "../../../gcode/parser.h"\n#include "../../../libs/buzzer.h"\n#include "../../../module/temperature.h"\n'
                   '#include "../../../libs/W25Qxx.h"\n#include "SPI_TFT.h"\n#include "pic_manager.h"\n'
                   '#if ENABLED(PRINTCOUNTER)\n  #include "../../../module/printcounter.h"\n#endif\n'
                   '#if ENABLED(MKS_WIFI_MODULE)\n  #include "wifi_module.h"\n#endif\n\n'
@@ -165,7 +165,18 @@ static void magna_tick33(const uint32_t ahora);
   static lv_obj_t *mg_z_ajeno = NULL, *mg_z_propio = NULL, *mg_z_pantalla = NULL;
   static char mg_z_ultimo[40] = "";
 
-  static void magna_z_texto(char *t, const size_t n) {
+  static float magna_z_mm_total = 0;   // ajuste fino acumulado por magna_m290() (M290 Z...), independiente de Marlin
+
+  // Hook de "case 290" (gcode.cpp): antes de que Marlin haga el ajuste se lee cuánto es, y después se anota acá, para
+  // mostrarlo aunque babystep.axis_total no se actualice en esta configuración. (M290 es privado de GcodeSuite: lo llama gcode.cpp.)
+  float magna_m290_leer() {
+    return parser.seenval('Z') ? parser.value_float() : (parser.seenval('S') ? parser.value_float() : 0);
+  }
+  void magna_m290_sumar(const float dz) {
+    if (!axes_should_home(_BV(Z_AXIS)) && dz) magna_z_mm_total += constrain(dz, -2, 2);
+  }
+
+  static float magna_z_texto(char *t, const size_t n) {
     float v = 0;
     const char *pre = "Ajuste Z: ";
     #if ENABLED(BABYSTEP_ZPROBE_OFFSET) && HAS_BED_PROBE
@@ -173,9 +184,14 @@ static void magna_tick33(const uint32_t ahora);
     #elif ENABLED(BABYSTEP_DISPLAY_TOTAL)
       v = babystep.axis_total[BS_TOTAL_IND(Z_AXIS)] * planner.mm_per_step[Z_AXIS];
     #endif
+    const bool sin_home = axes_should_home(_BV(Z_AXIS));
+    if (sin_home) magna_z_mm_total = 0;                  // un G28 vuelve el ajuste a cero (igual que axis_total)
+    else if (fabsf(v) < 0.0005f) v = magna_z_mm_total;   // Marlin dio 0: vale lo que se fue sumando con M290
     char num[16];
     dtostrf(v, 1, 3, num);
-    snprintf(t, n, "%s%s%s mm", pre, (num[0] == '-' || fabsf(v) < 0.0005f) ? "" : "+", num);
+    // Sin G28 Marlin ignora el ajuste fino (BABYSTEP_WITHOUT_HOMING está apagado): el valor se queda en 0 aunque se toque.
+    snprintf(t, n, "%s%s%s mm%s", pre, (num[0] == '-' || fabsf(v) < 0.0005f) ? "" : "+", num, sin_home ? " (sin home)" : "");
+    return v;
   }
 
   static bool magna_es_etiqueta(lv_obj_t *o) {
@@ -198,10 +214,14 @@ static void magna_tick33(const uint32_t ahora);
     if (scr != mg_z_pantalla) {                      // pantalla nueva: buscar la etiqueta de Marlin (arriba a la derecha)
       mg_z_pantalla = scr; mg_z_ajeno = NULL; mg_z_ultimo[0] = 0;
       for (lv_obj_t *c = lv_obj_get_child(scr, (lv_obj_t *)NULL); c; c = lv_obj_get_child(scr, c))
-        if (magna_es_etiqueta(c) && lv_obj_get_y(c) < 40 && lv_obj_get_x(c) > 240) { mg_z_ajeno = c; break; }
+        if (magna_es_etiqueta(c) && lv_obj_get_y(c) < 40 && lv_obj_get_x(c) > 240) {
+          const char *tx = lv_label_get_text(c);   // solo la del Z offset (con "mm" u "offset"): no la hora ni el título
+          if (tx && (strstr(tx, "mm") || strstr(tx, "ffset"))) { mg_z_ajeno = c; break; }
+        }
     }
     char t[40];
-    magna_z_texto(t, sizeof(t));
+    const float v = magna_z_texto(t, sizeof(t));
+    if (mg_z_ajeno && fabsf(v) < 0.0005f && !axes_should_home(_BV(Z_AXIS))) return;  // sin dato mío: queda lo que dibuja Marlin
     if (!strcmp(t, mg_z_ultimo)) return;             // sin cambios: no redibujar
     strcpy(mg_z_ultimo, t);
     if (mg_z_ajeno) {
@@ -225,6 +245,8 @@ static void magna_tick33(const uint32_t ahora);
   }
 #else
   static void magna_z_tick(const uint32_t) {}
+  float magna_m290_leer() { return 0; }
+  void magna_m290_sumar(const float) {}
 #endif
 
 // Una vez por segundo, desde LV_TASK_HANDLER: hora chica (todas las pantallas menos la principal) y
@@ -399,7 +421,7 @@ RESET_VIEJO = 'void reset_print_time() {\n'
 RESET_NUEVO = RESET_VIEJO + '  magna_capas_reiniciar();  // Magna2-230 (etapa 30): impresión nueva\n  magna_pct = 0;\n'
 
 GCODE_INC_VIEJO = '#include "gcode.h"\n'
-GCODE_INC_NUEVO = GCODE_INC_VIEJO + '#if HAS_TFT_LVGL_UI\n  void magna_m259();  // Magna2-230 (etapa 30): capa actual/total desde Cura (mks_ui/magna_extras.cpp)\n#endif\n'
+GCODE_INC_NUEVO = GCODE_INC_VIEJO + '#if ENABLED(BABYSTEPPING)\n  float magna_m290_leer(); void magna_m290_sumar(float);  // Magna2-230: valor del ajuste fino de Z para la pantalla (mks_ui/magna_extras.cpp)\n#endif\n#if HAS_TFT_LVGL_UI\n  void magna_m259();  // Magna2-230 (etapa 30): capa actual/total desde Cura (mks_ui/magna_extras.cpp)\n#endif\n'
 GCODE_CASE_VIEJO = '      case 220: M220(); break;'
 GCODE_CASE_NUEVO = ('      #if HAS_TFT_LVGL_UI\n        case 259: magna_m259(); break;                          // Magna2-230: M259 L<capa> T<total> (Cura)\n      #endif\n'
                     + GCODE_CASE_VIEJO)
@@ -617,6 +639,7 @@ CAMBIOS_EXTRA = [
     ('draw_printing.cpp', PCT_VIEJO, PCT_NUEVO, 'etapa 30: imprimiendo: recordar el porcentaje'),
     ('draw_printing.cpp', RESET_VIEJO, RESET_NUEVO, 'etapa 30: imprimiendo: capas en cero al empezar'),
     ('../../../gcode/gcode.cpp', GCODE_INC_VIEJO, GCODE_INC_NUEVO, 'etapa 30: M259 (declaración)'),
+    ('../../../gcode/gcode.cpp', 'case 290: M290(); break;', 'case 290: { const float mg_dz = magna_m290_leer(); M290(); magna_m290_sumar(mg_dz); } break;', 'M290 (ajuste fino Z) pasa por magna_m290 para mostrar su valor'),
     ('../../../gcode/gcode.cpp', GCODE_CASE_VIEJO, GCODE_CASE_NUEVO, 'etapa 30: M259 capa actual/total (Cura)'),
     ('wifi_module.cpp', WIFI_M258_ANCLA, WIFI_M258, 'etapa 30: M258 hora desde MagnAir'),
     ('tft_lvgl_configuration.cpp', APAGAR_VIEJO, APAGAR_NUEVO, 'etapa 31: imprimiendo, "siempre encendida" en vez de apagar'),
