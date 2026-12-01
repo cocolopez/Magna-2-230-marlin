@@ -21,6 +21,7 @@
 #include "decoracion_menus.inc"   /* assets-tema/: el mismo código que se pega en draw_ui.cpp */
 #include "estilo_dialogos.inc"
 #include "fuente_grande.inc"
+const char *magna_reset_texto(void) { return "ENCENDIDO"; }  /* la real vive en magna_extras.cpp */
 #include "creditos.inc"
 #include "fuente_normal.inc"      /* /tmp: Roboto 16, solo para la prueba */
 #include "fuente_chica.inc"

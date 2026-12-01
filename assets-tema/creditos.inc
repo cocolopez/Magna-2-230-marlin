@@ -19,6 +19,7 @@ extern lv_font_t magna_fuente_grande;
   #define MAGNA_FW_REV "2026.11.26"
 #endif
 char magna_wifi_ver[24] = "";
+const char *magna_reset_texto(void);  /* magna_extras.cpp: por qué arrancó la placa (WATCHDOG, SOFTWARE, ENCENDIDO...) */
 
 #define MAGNA_AUTOR_ES  "Creado por Andr\xC3\xA9s Londero"
 #define MAGNA_AUTOR_EN  "Created by Andres Londero"
@@ -41,12 +42,17 @@ void magna_creditos(lv_obj_t *scr, const lv_style_t *base, int latino) {
     l = lv_label_create(scr, (lv_obj_t *)NULL);
     lv_obj_set_style(l, base);
     lv_label_set_text(l, t);
-    lv_obj_align(l, NULL, LV_ALIGN_IN_TOP_MID, 0, 14);
+    lv_obj_align(l, NULL, LV_ALIGN_IN_TOP_MID, 0, 6);
     snprintf(t, sizeof t, "WiFi: %s", magna_wifi_ver[0] ? magna_wifi_ver : "sin datos");
     l = lv_label_create(scr, (lv_obj_t *)NULL);
     lv_obj_set_style(l, base);
     lv_label_set_text(l, t);
-    lv_obj_align(l, NULL, LV_ALIGN_IN_TOP_MID, 0, 36);
+    lv_obj_align(l, NULL, LV_ALIGN_IN_TOP_MID, 0, 26);
+    snprintf(t, sizeof t, "Ultimo arranque: %s", magna_reset_texto());  /* si se reinicia sola, acá dice por qué */
+    l = lv_label_create(scr, (lv_obj_t *)NULL);
+    lv_obj_set_style(l, base);
+    lv_label_set_text(l, t);
+    lv_obj_align(l, NULL, LV_ALIGN_IN_TOP_MID, 0, 46);
   }
 
   l = lv_label_create(scr, (lv_obj_t *)NULL);  /* el cast evita la sobrecarga de MKS con texto */
