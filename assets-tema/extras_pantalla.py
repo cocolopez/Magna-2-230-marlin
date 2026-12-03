@@ -477,12 +477,15 @@ DESPERTAR_NUEVO = DESPERTAR_VIEJO + '  magna_ambiente_cerrar();  // Magna2-230 (
 CANDADO_ANCLA = '  magna_info = magna_info_crear(scr);  // Magna2-230 (etapa 30)\n'
 CANDADO_NUEVO = CANDADO_ANCLA + '  magna_candado_crear(scr);  // Magna2-230 (etapa 31): bloquear la pantalla mientras imprime\n'
 FIN_VIEJO = '        lv_clear_printing();\n        lv_draw_dialog(DIALOG_TYPE_FINISH_PRINT);\n'
-FIN_NUEVO = '        magna_melodia_fin();  // Magna2-230 (etapa 31)\n' + FIN_VIEJO
+FIN_NUEVO = ('#ifndef MAGNA_PRUEBA_FIN_SIMPLE  // prueba del cuelgue al terminar: con esto definido no corre nada nuestro al final\n'
+             '        magna_melodia_fin();  // Magna2-230 (etapa 31)\n#endif\n' + FIN_VIEJO)
 RESET_ANCLA = '  magna_capas_reiniciar();  // Magna2-230 (etapa 30): impresión nueva\n'
 RESET_FIL = RESET_ANCLA + '  magna_filamento_inicio();  // etapa 31: para el resumen al terminar\n'
 ROTARY_DIALOGO = '  #if HAS_ROTARY_ENCODER\n    if (gCfgItems.encoder_enable) {\n      if (btnOk) lv_group_add_obj(g, btnOk);'
 RESUMEN_NUEVO = '''  // Magna2-230 (etapa 31): resumen al terminar y aviso con el zumbador cuando hay que poner filamento
-  if (DIALOG_IS(TYPE_FINISH_PRINT)) magna_resumen_terminada(scr, labelDialog);
+  #ifndef MAGNA_PRUEBA_FIN_SIMPLE  // prueba del cuelgue al terminar (ver Configuration.h)
+    if (DIALOG_IS(TYPE_FINISH_PRINT)) magna_resumen_terminada(scr, labelDialog);
+  #endif
   #if ENABLED(ADVANCED_PAUSE_FEATURE)
     if (DIALOG_IS(PAUSE_MESSAGE_INSERT, PAUSE_MESSAGE_WAITING)) magna_melodia_atencion();
   #endif

@@ -34,25 +34,20 @@ void magna_creditos(lv_obj_t *scr, const lv_style_t *base, int latino) {
   nombre.text.color = LV_COLOR_WHITE;
   contacto.text.color = LV_COLOR_MAKE(0xFF, 0x8A, 0x8E);   /* rojo claro del tema */
 
-  {  /* versiones, arriba y al medio (el resto de la pantalla está ocupado) */
-    char t[56];
+  {  /* versiones y último arranque: debajo del título ("Lista>Ajustes>Acerca"), arriba de los datos de Marlin */
+    char t[64];
     const char *modelo = strrchr(CUSTOM_MACHINE_NAME, ' ');
     modelo = modelo ? modelo + 1 : CUSTOM_MACHINE_NAME;
     snprintf(t, sizeof t, "FWmagna2 %s  %s", modelo, MAGNA_FW_REV);
     l = lv_label_create(scr, (lv_obj_t *)NULL);
     lv_obj_set_style(l, base);
     lv_label_set_text(l, t);
-    lv_obj_align(l, NULL, LV_ALIGN_IN_TOP_MID, 0, 6);
-    snprintf(t, sizeof t, "WiFi: %s", magna_wifi_ver[0] ? magna_wifi_ver : "sin datos");
+    lv_obj_align(l, NULL, LV_ALIGN_IN_TOP_MID, 0, 32);
+    snprintf(t, sizeof t, "WiFi %s  -  Arranque: %s", magna_wifi_ver[0] ? magna_wifi_ver : "sin datos", magna_reset_texto());
     l = lv_label_create(scr, (lv_obj_t *)NULL);
     lv_obj_set_style(l, base);
     lv_label_set_text(l, t);
-    lv_obj_align(l, NULL, LV_ALIGN_IN_TOP_MID, 0, 26);
-    snprintf(t, sizeof t, "Ultimo arranque: %s", magna_reset_texto());  /* si se reinicia sola, acá dice por qué */
-    l = lv_label_create(scr, (lv_obj_t *)NULL);
-    lv_obj_set_style(l, base);
-    lv_label_set_text(l, t);
-    lv_obj_align(l, NULL, LV_ALIGN_IN_TOP_MID, 0, 46);
+    lv_obj_align(l, NULL, LV_ALIGN_IN_TOP_MID, 0, 50);
   }
 
   l = lv_label_create(scr, (lv_obj_t *)NULL);  /* el cast evita la sobrecarga de MKS con texto */

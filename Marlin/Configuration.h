@@ -129,6 +129,7 @@
 
 // Name displayed in the LCD "Ready" message and Info menu
 #define CUSTOM_MACHINE_NAME "Magna 2 230"  // Magna2-230
+#define MAGNA_PRUEBA_FIN_SIMPLE            // Magna2-230: PRUEBA del cuelgue (WATCHDOG) al terminar de imprimir: sin pitido ni resumen propios al final. Si ya no se reinicia, el problema está en ellos; para volver a activarlos, comentar esta línea.
 #define MAGNA_FW_REV "2026.11.26"          // Magna2-230: versión del firmware (FWmagna2 <modelo> <fecha>); se ve en Acerca de y en MagnAir
 //#define CONFIGURABLE_MACHINE_NAME // Add G-code M550 to set/report the machine name
 
