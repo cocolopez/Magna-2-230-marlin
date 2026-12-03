@@ -137,7 +137,7 @@ ARCHIVO_EXTRAS = ('/**\n * Magna2-230 (etapa 30): hora, capas, línea de informa
                   ' * (el mismo que compila la prueba de render) y abajo está lo que lo une con Marlin.\n */\n'
                   '#include "../../../inc/MarlinConfigPre.h"\n\n#if HAS_TFT_LVGL_UI\n\n'
                   '#include "draw_ui.h"\n#include <lvgl.h>\n#include <stdio.h>\n#include <string.h>\n'
-                  '#include "../../../inc/MarlinConfig.h"\n#if ENABLED(BABYSTEPPING)\n  #include "../../../module/motion.h"\n  #include "../../../feature/babystep.h"\n  #include "../../../module/planner.h"\n  #if HAS_BED_PROBE\n    #include "../../../module/probe.h"\n  #endif\n#endif\n#include "../../../gcode/parser.h"\n#include "../../../libs/buzzer.h"\n#include "../../../module/temperature.h"\n'
+                  '#include "../../../inc/MarlinConfig.h"\n#if ENABLED(BABYSTEPPING)\n  #include "../../../module/motion.h"\n  #include "../../../feature/babystep.h"\n  #include "../../../module/planner.h"\n  #if HAS_BED_PROBE\n    #include "../../../module/probe.h"\n  #endif\n#endif\n#include "../../../sd/cardreader.h"\n#include "../../../gcode/parser.h"\n#include "../../../libs/buzzer.h"\n#include "../../../module/temperature.h"\n'
                   '#include "../../../libs/W25Qxx.h"\n#include "SPI_TFT.h"\n#include "pic_manager.h"\n'
                   '#if ENABLED(PRINTCOUNTER)\n  #include "../../../module/printcounter.h"\n#endif\n'
                   '#if ENABLED(MKS_WIFI_MODULE)\n  #include "wifi_module.h"\n#endif\n\n'
@@ -316,6 +316,19 @@ void magna_melodia_atencion() { magna_pitido(); }   // un pitido corto
 // Marlin limpie las banderas del reloj (setup() -> hal.clear_reset_source()), en el constructor global.
 static uint8_t magna_reset_fuente = 0;
 static struct MagnaResetInicio { MagnaResetInicio() { magna_reset_fuente = hal.get_reset_source(); } } magna_reset_inicio;
+// Porcentaje de la impresión. La pantalla de MKS lo calcula con gCfgItems.curFilesize (tamaño que guardó al elegir el
+// archivo); si ese dato no es el del archivo que se está imprimiendo, la barra queda clavada. card.percentDone() usa el
+// archivo realmente abierto y su posición.
+int magna_pct_real(int rate) {
+  #if HAS_MEDIA
+    if (card.isFileOpen()) {
+      const int p = card.percentDone();
+      if (p > 0 && p <= 100) return p;
+    }
+  #endif
+  return rate;
+}
+
 const char *magna_reset_texto() {
   // valores de RST_* de Marlin: 1 encendido, 2 botón/pin, 4 baja tensión, 8 watchdog, 16 JTAG, 32 software
   if (magna_reset_fuente & 8)  return "WATCHDOG";
@@ -392,7 +405,8 @@ LIMPIAR_PRINCIPAL_NUEVO = LIMPIAR_PRINCIPAL_VIEJO + '  magna_principal_olvidar()
 
 VARS_VIEJO = 'static lv_obj_t *bar1, *bar1ValueText;\n'
 VARS_NUEVO = (VARS_VIEJO + 'static lv_obj_t *magna_info;  // Magna2-230 (etapa 30): "Capa 57/210 · faltan 2:15 · fin 23:40"\n'
-              'static int magna_pct;         // último porcentaje, para estimar lo que falta si el slicer no lo manda\n')
+              'static int magna_pct;         // último porcentaje, para estimar lo que falta si el slicer no lo manda\n'
+              'int magna_pct_real(int rate);  // Magna2-230: % sacado del archivo abierto de la SD (magna_extras.cpp)\n')
 BARRA_VIEJA = '  lv_obj_set_pos(bar1, 205, 36);\n'
 BARRA_NUEVA = '  lv_obj_set_pos(bar1, 205, 32);  // Magna2-230 (etapa 30): 4 px más arriba, para la línea de información\n'
 INFO_ANCLA = ('  magna_estilo_barra(bar1, magna_idioma_latino() ? &magna_fuente_grande : nullptr);  // Magna2-230 (tema)\n'
@@ -416,7 +430,8 @@ TIEMPO_NUEVO = '''void disp_print_time() {
   magna_info_actualizar(magna_info, millis(), TERN0(SET_REMAINING_TIME, ui.get_remaining_time()), transcurrido, magna_pct);
 }'''
 PCT_VIEJO = '  if (rate <= 0) return;\n'
-PCT_NUEVO = PCT_VIEJO + '  magna_pct = rate;  // Magna2-230 (etapa 30)\n'
+PCT_NUEVO = ('  rate = magna_pct_real(rate);  // Magna2-230: el % de MKS usa gCfgItems.curFilesize y puede quedar clavado (2 % durante horas); se toma del archivo abierto de la SD\n'
+             + PCT_VIEJO + '  magna_pct = rate;  // Magna2-230 (etapa 30)\n')
 RESET_VIEJO = 'void reset_print_time() {\n'
 RESET_NUEVO = RESET_VIEJO + '  magna_capas_reiniciar();  // Magna2-230 (etapa 30): impresión nueva\n  magna_pct = 0;\n'
 
